@@ -1,0 +1,5 @@
+setup,n,median_ms,mean_ms,p95_ms,min_ms,max_ms
+A-instance-profile,10,3179,3123,4747,2118,4747
+B-irsa-s3-public,10,2590,2878,3694,2417,3694
+C-irsa-cloudfront,10,3970,5686,13675,2336,13675
+D-roles-anywhere,10,6137,6265,8078,5080,8078
