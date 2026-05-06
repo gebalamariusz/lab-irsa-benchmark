@@ -28,9 +28,13 @@ Raw CSVs: [`benchmark/`](benchmark/). See blog post for failure scenarios, cost 
 
 ## Architecture
 
-![K3s pod to AWS authentication architecture - 4 setups compared](https://haitmg.pl/images/blog/k3s-aws-auth-architecture.png)
+![K3s pod to AWS authentication architecture - 4 setups compared: Instance Profile, IRSA via S3, IRSA via CloudFront, IAM Roles Anywhere](docs/images/k3s-aws-auth-architecture.png)
 
 All four ultimately call AWS STS. The difference is *what AWS validates* (IMDSv2 token vs OIDC JWT vs X.509 cert) and *where the trust anchor sits*.
+
+## Cold start benchmark
+
+![Cold start benchmark chart: median, mean, p95 across 4 setups, showing Setup C bimodal CloudFront cold cache outliers](docs/images/k3s-aws-auth-cold-start-benchmark.png)
 
 ## Prerequisites
 
