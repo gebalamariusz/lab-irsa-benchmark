@@ -1,0 +1,60 @@
+################################################################################
+# Setup B: Pod test używający IRSA via S3 public bucket
+#
+# Bez Pod Identity Webhook (manual setup pokazuje co webhook robi pod spodem):
+#   - ServiceAccount z annotation eks.amazonaws.com/role-arn (info dla audit)
+#   - Pod spec ma manualnie:
+#     * volumes: projected serviceAccountToken z audience sts.amazonaws.com
+#     * volumeMounts: token na /var/run/secrets/eks.amazonaws.com/serviceaccount
+#     * env: AWS_ROLE_ARN, AWS_WEB_IDENTITY_TOKEN_FILE
+#
+# AWS SDK widzi env vars → woła STS:AssumeRoleWithWebIdentity z tokenem
+# STS validuje token (klucz pub z S3 OIDC issuer URL) → temp creds
+#
+# Oczekiwany Arn: arn:aws:sts::498127364509:assumed-role/lab-irsa-lab-irsa-pod-s3/...
+# Klucz: session name != instance ID (jak w Setup A) - to per-pod identity!
+################################################################################
+
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: irsa-test-s3-sa
+  namespace: default
+  annotations:
+    # Annotation czysto dokumentacyjna w manualnym setupie (no webhook)
+    # ARN z `terraform output -raw irsa_role_arn`
+    eks.amazonaws.com/role-arn: ROLE_ARN_PLACEHOLDER
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: aws-test-irsa-s3
+  namespace: default
+  labels:
+    setup: B-irsa-s3-public
+spec:
+  serviceAccountName: irsa-test-s3-sa
+  containers:
+  - name: aws-cli
+    image: amazon/aws-cli:latest
+    command: ["sleep", "3600"]
+    env:
+    - name: AWS_REGION
+      value: "eu-central-1"
+    - name: AWS_ROLE_ARN
+      value: ROLE_ARN_PLACEHOLDER
+    - name: AWS_WEB_IDENTITY_TOKEN_FILE
+      value: /var/run/secrets/eks.amazonaws.com/serviceaccount/token
+    volumeMounts:
+    - name: aws-iam-token
+      mountPath: /var/run/secrets/eks.amazonaws.com/serviceaccount
+      readOnly: true
+  volumes:
+  - name: aws-iam-token
+    projected:
+      sources:
+      - serviceAccountToken:
+          audience: sts.amazonaws.com
+          expirationSeconds: 86400
+          path: token
+  restartPolicy: Never

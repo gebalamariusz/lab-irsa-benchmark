@@ -1,0 +1,31 @@
+################################################################################
+# Setup A: Pod test używający Instance Profile (default fallback w SDK)
+#
+# Brak annotation, brak service account customization.
+# AWS SDK w pod'ie wykona:
+#   1. Brak env vars (AWS_ACCESS_KEY_ID)
+#   2. Brak ~/.aws/credentials
+#   3. Brak Pod Identity webhook (no annotation)
+#   4. Brak IRSA (no AWS_WEB_IDENTITY_TOKEN_FILE)
+#   5. FALLBACK: IMDSv2 169.254.169.254 → Instance Profile rola
+#   6. STS GetCallerIdentity zwraca rolę EC2 (lab-irsa-lab-k3s-node)
+#
+# Oczekiwany Arn: arn:aws:sts::498127364509:assumed-role/lab-irsa-lab-k3s-node/...
+################################################################################
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: aws-test-baseline
+  namespace: default
+  labels:
+    setup: A-instance-profile
+spec:
+  containers:
+  - name: aws-cli
+    image: amazon/aws-cli:latest
+    command: ["sleep", "3600"]
+    env:
+    - name: AWS_REGION
+      value: "eu-central-1"
+  restartPolicy: Never

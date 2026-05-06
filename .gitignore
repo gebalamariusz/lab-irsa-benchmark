@@ -1,0 +1,84 @@
+# ============================================================
+# .gitignore for lab-irsa-benchmark (PUBLIC repo)
+# Last reviewed: 2026-05-06 (security audit before public push)
+# ============================================================
+
+# ============================================================
+# CRITICAL - never commit (private keys, secrets, state)
+# ============================================================
+
+# Private keys (CA + leaf cert + K3s SA signer)
+**/*.key
+**/*.pem
+**/ca.srl
+**/*.csr
+
+# Kubeconfig (contains cluster admin token)
+kubeconfig
+.kube/
+
+# Terraform state (may contain sensitive resource attributes)
+**/terraform.tfstate
+**/terraform.tfstate.backup
+**/.terraform/
+**/crash.log
+**/crash.*.log
+
+# Terraform plan files (binary, contains resolved values)
+**/*.tfplan
+
+# Terraform variable files (may contain sensitive values like ssh_public_key paths)
+**/*.tfvars
+!**/terraform.tfvars.example
+
+# Environment files
+.env
+.env.local
+
+# ============================================================
+# Personal notes (NOT for public repo)
+# ============================================================
+
+docs/notes-blog.md
+docs/distribution-drafts.md
+docs/seo-review-*.md
+docs/blog-draft-v*.md
+
+# Local debug helpers
+debug-helper.sh
+*.bak
+*.tmp
+
+# Screenshots from local Playwright runs
+*.png
+!docs/images/**/*.png
+
+# ============================================================
+# Editor / OS
+# ============================================================
+
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# ============================================================
+# Explicitly ALLOWED (override broad patterns above)
+# ============================================================
+
+# Public certs (CA cert + pod cert) - safe to publish
+!ca/ca.crt
+!ca/pod-cert.crt
+!ca/pod-cert.ext
+
+# Public keys + JWKS + OIDC discovery (designed to be public)
+!keys/sa-signer.pub
+!keys/jwks.json
+!keys/openid-configuration.json
+!keys-cf/sa-signer.pub
+!keys-cf/jwks.json
+!keys-cf/openid-configuration.json
+
+# Terraform lock files (commit for reproducibility)
+!**/.terraform.lock.hcl

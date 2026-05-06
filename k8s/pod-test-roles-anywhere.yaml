@@ -1,0 +1,89 @@
+################################################################################
+# Setup D v2: IAM Roles Anywhere via credential_process (AWS recommended)
+#
+# Architektura:
+#   - K8s Secret z pod cert.pem + key.pem
+#   - initContainer #1: pobiera aws_signing_helper binary
+#   - initContainer #2: tworzy ~/.aws/config z credential_process line
+#   - aws-cli container: AWS SDK widzi credential_process → exec helper → creds
+#
+# Czystsze niz IMDSv2 mock (no port, no listening, no listing endpoint quirks)
+# Standard pattern dla aws_signing_helper per AWS docs.
+################################################################################
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: aws-test-roles-anywhere
+  namespace: default
+  labels:
+    setup: D-roles-anywhere
+spec:
+  initContainers:
+  - name: download-helper
+    image: amazon/aws-cli:latest
+    command: ["sh", "-c"]
+    args:
+      - |
+        echo "Downloading aws_signing_helper 1.8.2..."
+        curl -sSL "https://rolesanywhere.amazonaws.com/releases/1.8.2/X86_64/Linux/Amzn2023/aws_signing_helper" \
+          -o /shared/aws_signing_helper
+        chmod +x /shared/aws_signing_helper
+        ls -la /shared/aws_signing_helper
+    volumeMounts:
+    - name: shared
+      mountPath: /shared
+
+  - name: setup-aws-config
+    image: amazon/aws-cli:latest
+    command: ["sh", "-c"]
+    args:
+      - |
+        cat > /aws-config/config <<EOF
+        [default]
+        region = eu-central-1
+        credential_process = /shared/aws_signing_helper credential-process --certificate /certs/cert.pem --private-key /certs/key.pem --trust-anchor-arn TRUST_ANCHOR_ARN_PLACEHOLDER --profile-arn PROFILE_ARN_PLACEHOLDER --role-arn ROLE_ARN_PLACEHOLDER
+        EOF
+        echo "=== Generated AWS config ==="
+        cat /aws-config/config
+    volumeMounts:
+    - name: aws-config
+      mountPath: /aws-config
+
+  containers:
+  - name: aws-cli
+    image: amazon/aws-cli:latest
+    command: ["sleep", "3600"]
+    env:
+    - name: AWS_REGION
+      value: "eu-central-1"
+    - name: AWS_CONFIG_FILE
+      value: /aws-config/config
+    - name: AWS_SDK_LOAD_CONFIG
+      value: "true"
+    volumeMounts:
+    - name: shared
+      mountPath: /shared
+      readOnly: true
+    - name: aws-config
+      mountPath: /aws-config
+      readOnly: true
+    - name: cert
+      mountPath: /certs
+      readOnly: true
+
+  volumes:
+  - name: shared
+    emptyDir: {}
+  - name: aws-config
+    emptyDir: {}
+  - name: cert
+    secret:
+      secretName: pod-cert-roles-anywhere
+      items:
+      - key: cert.pem
+        path: cert.pem
+      - key: key.pem
+        path: key.pem
+
+  restartPolicy: Never

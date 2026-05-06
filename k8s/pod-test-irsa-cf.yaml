@@ -1,0 +1,46 @@
+################################################################################
+# Setup C: Pod test - IRSA via CloudFront + custom domain
+# Identyczna struktura jak Setup B, ale rola wskazuje na inny IAM Role
+################################################################################
+
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: irsa-test-cf-sa
+  namespace: default
+  annotations:
+    eks.amazonaws.com/role-arn: ROLE_ARN_PLACEHOLDER
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: aws-test-irsa-cf
+  namespace: default
+  labels:
+    setup: C-irsa-cloudfront
+spec:
+  serviceAccountName: irsa-test-cf-sa
+  containers:
+  - name: aws-cli
+    image: amazon/aws-cli:latest
+    command: ["sleep", "3600"]
+    env:
+    - name: AWS_REGION
+      value: "eu-central-1"
+    - name: AWS_ROLE_ARN
+      value: ROLE_ARN_PLACEHOLDER
+    - name: AWS_WEB_IDENTITY_TOKEN_FILE
+      value: /var/run/secrets/eks.amazonaws.com/serviceaccount/token
+    volumeMounts:
+    - name: aws-iam-token
+      mountPath: /var/run/secrets/eks.amazonaws.com/serviceaccount
+      readOnly: true
+  volumes:
+  - name: aws-iam-token
+    projected:
+      sources:
+      - serviceAccountToken:
+          audience: sts.amazonaws.com
+          expirationSeconds: 86400
+          path: token
+  restartPolicy: Never
